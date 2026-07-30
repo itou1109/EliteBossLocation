@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>深淵マップ | エリートボス出現ポイント</title>
+<link rel="icon" type="image/png" href="images/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-1:#0a0d18;
+    --bg-2:#11142a;
+    --panel:rgba(255,255,255,0.045);
+    --panel-strong:rgba(255,255,255,0.07);
+    --border:rgba(255,255,255,0.11);
+    --violet:#8f7cf5;
+    --cyan:#4fd8ee;
+    --mint:#4fd8ee;
+    --rose:#f0709b;
+    --green:#7ee08a;
+    --amber:#f0a868;
+    --amber-soft:#f6c495;
+    --text-main:#eef0f8;
+    --text-sub:#8d94b3;
+    --font-display:'Shippori Mincho', serif;
+    --font-body:'Zen Kaku Gothic New', sans-serif;
+    --area-accent:var(--amber);
+    --ease-out:cubic-bezier(0.16, 1, 0.3, 1);
+    --spring:cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;
+    font-family:var(--font-body);
+    color:var(--text-main);
+    background:
+      radial-gradient(560px 360px at 6% 0%, rgba(143,124,245,0.16), transparent 60%),
+      radial-gradient(620px 420px at 100% 6%, rgba(79,216,238,0.12), transparent 55%),
+      radial-gradient(circle, rgba(255,255,255,0.05) 1px, transparent 1px) 0 0/26px 26px,
+      linear-gradient(180deg, var(--bg-1), var(--bg-2) 55%, var(--bg-1));
+    background-attachment:fixed;
+    overflow-x:hidden;
+  }
+
+  /* ---------- パーティクル背景 / 動くグロー ---------- */
+  #particleCanvas{
+    position:fixed;
+    inset:0;
+    width:100vw;
+    height:100vh;
+    z-index:0;
+    pointer-events:none;
+  }
+  .bg-blob{
+    position:fixed;
+    border-radius:50%;
+    filter:blur(90px);
+    pointer-events:none;
+    z-index:0;
+    opacity:.5;
+    will-change:transform;
+  }
+  .blob-a{
+    width:520px;height:520px;
+    top:-140px;left:-140px;
+    background:radial-gradient(circle, rgba(143,124,245,0.38), transparent 70%);
+    animation:blobFloatA 26s ease-in-out infinite alternate;
+  }
+  .blob-b{
+    width:600px;height:600px;
+    bottom:-180px;right:-180px;
+    background:radial-gradient(circle, rgba(79,216,238,0.32), transparent 70%);
+    animation:blobFloatB 32s ease-in-out infinite alternate;
+  }
+  @keyframes blobFloatA{
+    0%{transform:translate(0,0) scale(1);}
+    100%{transform:translate(70px,50px) scale(1.08);}
+  }
+  @keyframes blobFloatB{
+    0%{transform:translate(0,0) scale(1);}
+    100%{transform:translate(-60px,-70px) scale(1.05);}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .bg-blob{animation:none;}
+  }
+
+  /* ---------- 画面両端の装飾（横のさみしさ対策） ---------- */
+  .side-glow{
+    position:fixed;
+    top:0;
+    width:38vw;
+    height:100vh;
+    pointer-events:none;
+    z-index:0;
+    opacity:.8;
+  }
+  .side-glow.left{
+    left:0;
+    background:
+      radial-gradient(420px 620px at -10% 20%, rgba(143,124,245,0.16), transparent 60%),
+      radial-gradient(320px 500px at -5% 75%, rgba(79,216,238,0.10), transparent 60%);
+  }
+  .side-glow.right{
+    right:0;
+    background:
+      radial-gradient(420px 620px at 110% 15%, rgba(79,216,238,0.14), transparent 60%),
+      radial-gradient(320px 520px at 105% 80%, rgba(240,168,104,0.10), transparent 60%);
+  }
+  .side-glow::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:repeating-linear-gradient(180deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 34px),
+               repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 34px);
+    -webkit-mask-image:linear-gradient(90deg, black, transparent 85%);
+    mask-image:linear-gradient(90deg, black, transparent 85%);
+  }
+  .side-glow.right::before{
+    -webkit-mask-image:linear-gradient(270deg, black, transparent 85%);
+    mask-image:linear-gradient(270deg, black, transparent 85%);
+  }
+
+  .wrap{position:relative;z-index:1;max-width:1080px;margin:0 auto;padding:56px 22px 90px;}
+
+  /* ---------- モード切り替えタブ ---------- */
+  .mode-tabs{
+    display:inline-flex;
+    gap:6px;
+    padding:5px;
+    margin-bottom:20px;
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:100px;
+    backdrop-filter:blur(6px);
+  }
+  .mode-tab{
+    padding:9px 22px;
+    border-radius:100px;
+    border:none;
+    background:transparent;
+    color:var(--text-sub);
+    font-family:var(--font-body);
+    font-size:13.5px;
+    font-weight:600;
+    cursor:pointer;
+    transition:color .2s ease, background .3s var(--ease-out), transform .4s var(--spring);
+  }
+  .mode-tab:hover{color:var(--text-main);}
+  .mode-tab.active{
+    background:linear-gradient(180deg, color-mix(in srgb, var(--amber) 32%, transparent), color-mix(in srgb, var(--amber) 14%, transparent));
+    color:var(--text-main);
+    box-shadow:0 4px 14px rgba(0,0,0,0.3);
+  }
+  .mode-tab[data-mode="field"].active{
+    background:linear-gradient(180deg, color-mix(in srgb, var(--mint) 32%, transparent), color-mix(in srgb, var(--mint) 14%, transparent));
+  }
+  .mode-label{
+    margin:14px 0 0;
+    font-size:11.5px;
+    letter-spacing:.22em;
+    text-transform:uppercase;
+    color:var(--text-sub);
+  }
+
+  /* ---------- header ---------- */
+  header.top{
+    margin-bottom:30px;
+    max-height:400px;
+    opacity:1;
+    overflow:hidden;
+    transition:.3s max-height ease, .25s opacity ease, .3s margin ease;
+  }
+  header.top.hidden{
+    max-height:0;
+    opacity:0;
+    margin-bottom:0;
+    pointer-events:none;
+  }
+  .eyebrow{
+    font-size:12px;
+    letter-spacing:.32em;
+    color:var(--mint);
+    text-transform:uppercase;
+    margin:0 0 12px;
+    text-shadow:0 0 14px color-mix(in srgb, var(--mint) 55%, transparent);
+  }
+  h1.title{
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:clamp(26px,4vw,38px);
+    margin:0 0 10px;
+    letter-spacing:.03em;
+    background:linear-gradient(100deg, var(--text-main) 30%, var(--cyan) 65%, var(--violet) 100%);
+    -webkit-background-clip:text;
+    background-clip:text;
+    -webkit-text-fill-color:transparent;
+    display:inline-block;
+    filter:drop-shadow(0 0 18px rgba(79,216,238,0.35)) drop-shadow(0 0 34px rgba(143,124,245,0.22));
+  }
+  header.top p{
+    color:var(--text-sub);
+    font-size:14px;
+    max-width:560px;
+    margin:0;
+  }
+
+  /* ---------- area grid ---------- */
+  .region-section{margin-bottom:38px;}
+  .region-section:last-child{margin-bottom:0;}
+
+  .region-title{
+    display:flex;
+    align-items:baseline;
+    gap:14px;
+    margin:0 0 16px;
+    opacity:0;
+    transform:translateY(14px);
+    transition:opacity .6s var(--ease-out), transform .6s var(--ease-out);
+  }
+  .region-title.in-view{opacity:1;transform:translateY(0);}
+  .region-title .region-name{
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:16px;
+    color:var(--text-main);
+    letter-spacing:.06em;
+    text-shadow:0 0 16px rgba(255,255,255,0.18);
+    white-space:nowrap;
+  }
+  .region-title .region-count{
+    font-size:11.5px;
+    color:var(--text-sub);
+    letter-spacing:.08em;
+    white-space:nowrap;
+  }
+  .region-title::after{
+    content:"";
+    flex:1;
+    height:1px;
+    background:linear-gradient(90deg, var(--border), transparent);
+  }
+
+  .area-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(220px,1fr));
+    gap:16px;
+    perspective:1200px;
+  }
+  .area-grid.field-grid{gap:20px;}
+
+  .area-card{
+    --card-accent:var(--amber);
+    position:relative;
+    border-radius:16px;
+    overflow:hidden;
+    height:150px;
+    cursor:pointer;
+    border:1px solid var(--border);
+    background-color:var(--panel);
+    background-size:cover;
+    background-position:center;
+    backdrop-filter:blur(6px);
+    opacity:0;
+    transform:translateY(26px) scale(0.97);
+    transition:opacity .7s var(--ease-out), transform .55s var(--ease-out), border-color .25s ease, box-shadow .3s ease;
+  }
+  .area-card.in-view{opacity:1;transform:translateY(0) scale(1);}
+  .area-card.field-card{height:260px;}
+  .area-card.field-card .name{font-size:20px;}
+  .area-card.field-card .meta{font-size:13px;}
+  .area-card::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:
+      linear-gradient(180deg, rgba(8,9,16,0.20) 0%, rgba(8,9,16,0.55) 55%, rgba(8,9,16,0.92) 100%),
+      linear-gradient(150deg, color-mix(in srgb, var(--card-accent) 26%, transparent), transparent 55%);
+    pointer-events:none;
+  }
+  .area-card::after{
+    content:"";
+    position:absolute;
+    top:0; left:0;
+    width:100%;
+    height:3px;
+    background:linear-gradient(90deg, var(--card-accent), transparent);
+    opacity:.85;
+  }
+  .area-card:hover{
+    transform:translateY(-4px);
+    border-color:var(--card-accent);
+    box-shadow:0 14px 30px rgba(0,0,0,0.35), 0 0 0 1px color-mix(in srgb, var(--card-accent) 40%, transparent);
+  }
+  .area-card .glyph{
+    position:absolute;
+    right:-6px; bottom:-22px;
+    font-family:var(--font-display);
+    font-size:88px;
+    font-weight:700;
+    color:color-mix(in srgb, var(--card-accent) 20%, transparent);
+    line-height:1;
+    pointer-events:none;
+    z-index:1;
+  }
+  .area-card .inner{
+    position:relative;
+    z-index:2;
+    height:100%;
+    padding:18px;
+    display:flex;
+    flex-direction:column;
+    justify-content:flex-end;
+  }
+  .area-card .name{
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:17px;
+    margin:0 0 4px;
+  }
+  .area-card .meta{
+    font-size:12px;
+    color:var(--text-sub);
+    margin:0;
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .area-card .meta::before{
+    content:"";
+    width:6px;
+    height:6px;
+    border-radius:50%;
+    background:var(--card-accent);
+    box-shadow:0 0 6px var(--card-accent);
+  }
+
+  /* ---------- detail view ---------- */
+  .detail{
+    display:none;
+    opacity:0;
+    transform:translateY(18px);
+    transition:opacity .5s var(--ease-out), transform .5s var(--ease-out);
+  }
+  .detail.active{display:block;}
+  .detail.active.show{opacity:1;transform:translateY(0);}
+  .area-grid-view{display:block;}
+  .area-grid-view.hidden{display:none;}
+
+  .back-btn{
+    display:inline-flex;
+    align-items:center;
+    gap:9px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.09), rgba(255,255,255,0.04));
+    border:1px solid rgba(255,255,255,0.22);
+    color:var(--text-main);
+    font-family:var(--font-body);
+    font-size:13.5px;
+    font-weight:600;
+    cursor:pointer;
+    padding:11px 20px 11px 16px;
+    border-radius:100px;
+    margin-bottom:26px;
+    box-shadow:0 6px 18px rgba(0,0,0,0.35);
+    transition:border-color .2s ease, color .2s ease, background .2s ease, box-shadow .3s ease, transform .45s var(--spring);
+  }
+  .back-btn .arrow{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    width:20px;
+    height:20px;
+    border-radius:50%;
+    background:rgba(255,255,255,0.1);
+    font-size:12px;
+    transition:.15s transform;
+  }
+  .back-btn:hover{
+    border-color:var(--area-accent);
+    color:var(--area-accent);
+    background:linear-gradient(180deg, color-mix(in srgb, var(--area-accent) 20%, transparent), color-mix(in srgb, var(--area-accent) 8%, transparent));
+    box-shadow:0 6px 22px color-mix(in srgb, var(--area-accent) 25%, transparent);
+    transform:scale(1.035);
+  }
+  .back-btn:hover .arrow{transform:translateX(-3px);}
+
+  .detail-title{
+    font-family:var(--font-display);
+    font-size:26px;
+    font-weight:700;
+    margin:0 0 6px;
+    position:relative;
+    display:inline-block;
+    padding-bottom:10px;
+    text-shadow:0 0 22px color-mix(in srgb, var(--area-accent) 45%, transparent);
+  }
+  .detail-title::after{
+    content:"";
+    position:absolute;
+    left:0; bottom:0;
+    width:46px;
+    height:3px;
+    border-radius:2px;
+    background:linear-gradient(90deg, var(--area-accent), transparent);
+  }
+  .detail-sub{
+    color:var(--text-sub);
+    font-size:13px;
+    margin:0 0 24px;
+  }
+
+  .floor-tabs{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    margin-bottom:20px;
+  }
+  .floor-tab{
+    padding:8px 18px;
+    border-radius:100px;
+    border:1px solid var(--border);
+    background:var(--panel);
+    color:var(--text-sub);
+    font-size:13px;
+    cursor:pointer;
+    transition:border-color .2s ease, color .2s ease, background .2s ease, transform .4s var(--spring);
+  }
+  .floor-tab:hover{border-color:var(--area-accent);color:var(--text-main);transform:scale(1.05);}
+  .floor-tab.active{
+    background:linear-gradient(180deg, color-mix(in srgb, var(--area-accent) 28%, transparent), color-mix(in srgb, var(--area-accent) 12%, transparent));
+    border-color:var(--area-accent);
+    color:var(--text-main);
+  }
+
+  .map-viewport{
+    position:relative;
+    width:100%;
+    margin:0 auto;
+    aspect-ratio:16/10;
+    border-radius:18px;
+    overflow:hidden;
+    border:1px solid var(--border);
+    box-shadow:0 0 0 1px color-mix(in srgb, var(--area-accent) 25%, transparent), 0 20px 50px rgba(0,0,0,0.4);
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 42px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 42px),
+      radial-gradient(700px 400px at 30% 20%, rgba(143,214,200,0.10), transparent 60%),
+      radial-gradient(600px 400px at 80% 80%, rgba(219,161,101,0.10), transparent 60%),
+      var(--panel-strong);
+    background-size:cover;
+    cursor:grab;
+    touch-action:none;
+  }
+  .map-viewport.grabbing{cursor:grabbing;}
+  .map-viewport::before{
+    content:"";
+    position:absolute;
+    top:0; left:0; right:0;
+    height:3px;
+    background:linear-gradient(90deg, var(--area-accent), transparent 80%);
+    z-index:6;
+    pointer-events:none;
+  }
+
+  .map-stage{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    transform-origin:0 0;
+    background-position:center;
+    background-repeat:no-repeat;
+    will-change:transform;
+  }
+
+  .placeholder-note{
+    position:absolute;
+    bottom:14px;
+    right:16px;
+    font-size:11px;
+    color:rgba(255,255,255,0.35);
+    text-align:right;
+    max-width:260px;
+    z-index:2;
+    pointer-events:none;
+  }
+
+  .zoom-controls{
+    position:absolute;
+    right:14px;
+    bottom:14px;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    z-index:5;
+  }
+  .zoom-btn{
+    width:32px;
+    height:32px;
+    border-radius:8px;
+    border:1px solid var(--border);
+    background:rgba(20,17,32,0.75);
+    backdrop-filter:blur(4px);
+    color:var(--text-main);
+    font-size:15px;
+    line-height:1;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    transition:border-color .2s ease, color .2s ease, transform .4s var(--spring);
+  }
+  .zoom-btn:hover{border-color:var(--amber);color:var(--amber-soft);transform:scale(1.1);}
+
+  .pin{
+    position:absolute;
+    width:16px;
+    height:16px;
+    transform:translate(-50%,-50%);
+    cursor:pointer;
+    z-index:3;
+  }
+  .pin .dot{
+    width:100%;
+    height:100%;
+    border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, var(--amber-soft), var(--amber) 70%);
+    box-shadow:0 0 0 4px rgba(219,161,101,0.18), 0 0 14px rgba(219,161,101,0.55);
+    animation:breathe 2.6s ease-in-out infinite;
+  }
+  @keyframes breathe{
+    0%,100%{transform:scale(1);}
+    50%{transform:scale(1.18);}
+  }
+  /* ---------- フィールド用ピン(アイコン画像) ---------- */
+  .pin.icon-pin{width:30px;height:30px;}
+  .pin.icon-pin .pin-icon-img{
+    width:100%;
+    height:100%;
+    object-fit:contain;
+    animation:iconBreathe 2.6s ease-in-out infinite;
+  }
+  .pin.icon-pin.boss-pin .pin-icon-img{filter:drop-shadow(0 0 7px rgba(240,168,104,0.85)) drop-shadow(0 2px 4px rgba(0,0,0,0.6));}
+  .pin.icon-pin.teleport-pin .pin-icon-img{filter:drop-shadow(0 0 7px rgba(79,216,238,0.85)) drop-shadow(0 2px 4px rgba(0,0,0,0.6));}
+  @keyframes iconBreathe{
+    0%,100%{transform:scale(1);}
+    50%{transform:scale(1.1);}
+  }
+
+  /* ---------- 深淵ボスピン(Elite.png + 赤いモヤモヤ) ---------- */
+  .pin.icon-pin.abyss-boss-pin{width:34px;height:34px;}
+  .pin.icon-pin.abyss-boss-pin::before{
+    content:"";
+    position:absolute;
+    inset:-11px;
+    border-radius:50%;
+    background:radial-gradient(circle, rgba(224,64,52,0.6), rgba(224,64,52,0.2) 55%, transparent 75%);
+    filter:blur(5px);
+    z-index:-1;
+    animation:mojaMoja 2.8s ease-in-out infinite;
+  }
+  .pin.icon-pin.abyss-boss-pin .pin-icon-img{
+    filter:drop-shadow(0 0 7px rgba(224,64,52,0.9)) drop-shadow(0 2px 4px rgba(0,0,0,0.6));
+  }
+  @keyframes mojaMoja{
+    0%,100%{transform:scale(1) translate(0,0);opacity:.7;}
+    33%{transform:scale(1.28) translate(2px,-3px);opacity:.5;}
+    66%{transform:scale(1.12) translate(-3px,2px);opacity:.9;}
+  }
+
+  .hint-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:10px;
+    margin-top:16px;
+  }
+  .hint{
+    font-size:12px;
+    color:var(--text-sub);
+  }
+
+  footer{
+    margin-top:60px;
+    padding-top:20px;
+    border-top:1px solid var(--border);
+    color:var(--text-sub);
+    font-size:11.5px;
+  }
+</style>
+</head>
+<body>
+<canvas id="particleCanvas"></canvas>
+<div class="bg-blob blob-a"></div>
+<div class="bg-blob blob-b"></div>
+<div class="side-glow left"></div>
+<div class="side-glow right"></div>
+<div class="wrap">
+
+  <header class="top" id="topHeader">
+    <p class="eyebrow">Throne and Liberty</p>
+    <h1 class="title">エリートボス出現ポイント</h1>
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-mode="field">フィールド</button>
+      <button class="mode-tab" data-mode="abyss">深淵エリア</button>
+    </div>
+    <p class="mode-label" id="modeLabel"></p>
+  </header>
+
+  <!-- 一覧ビュー（深淵） -->
+  <div id="areaGridView" class="area-grid-view hidden">
+    <div id="areaGrid"></div>
+  </div>
+
+  <!-- 一覧ビュー（フィールド） -->
+  <div id="fieldGridView" class="area-grid-view">
+    <div id="fieldGrid"></div>
+  </div>
+
+  <!-- 詳細ビュー -->
+  <div id="detailView" class="detail">
+    <button class="back-btn" id="backBtn"><span class="arrow">←</span>エリア一覧に戻る</button>
+    <h2 class="detail-title" id="detailTitle"></h2>
+    <p class="detail-sub" id="detailSub"></p>
+
+    <div class="floor-tabs" id="floorTabs"></div>
+
+    <div class="map-viewport" id="mapViewport">
+      <div class="map-stage" id="mapStage"></div>
+      <p class="placeholder-note" id="placeholderNote"></p>
+      <div class="zoom-controls">
+        <button class="zoom-btn" id="zoomInBtn" title="ズームイン">＋</button>
+        <button class="zoom-btn" id="zoomOutBtn" title="ズームアウト">－</button>
+        <button class="zoom-btn" id="zoomResetBtn" title="表示をリセット">⟲</button>
+      </div>
+    </div>
+
+    <div class="hint-row">
+      <p class="hint" id="hintText">ドラッグで移動・ホイールでズームできます</p>
+    </div>
+  </div>
+
+  <footer>
+    ピンが未設定やズレてるなどがあれば教えてください。
+    Discord ID:1tou
+  </footer>
+</div>
+
+<script>
+/* ============================================================
+   ここから下がデータです。エリア追加・フロア追加・ピン追加は
+   すべてこの AREA_DATA を編集するだけでOKです。
+
+   image: マップ画像のパス（未設定なら null でプレースホルダー表示）
+   pins : [{ x, y, name }]  x,y は画像の左上を(0,0)、右下を(100,100)とした%座標
+
+   座標がわからないときは、詳細画面右下の「📍 座標取得モード」を
+   ONにしてマップ上をクリックすると x%,y% がポップアップで出るので、
+   それをそのままここに貼り付けてください。
+   ============================================================ */
+const AREA_DATA = [
+  {
+    id: "shireus",
+    region: "ラスラン",
+    name: "シレウスの深淵",
+    glyph: "深",
+    thumb: "images/thumbs/shireus_thumb.png",
+    floors: [
+      { id: "1F", label: "1F", image: "images/shireus_1F.png", ratio: "1232/881", pins: [{ x: 72.8, y: 15.0, name: "ボス名" },{ x: 35.7, y: 68.6, name: "名前", type: "teleport" }] },
+      { id: "2F", label: "2F", image: "images/shireus_2F.png", ratio: "1232/881", pins: [{ x: 45.8, y: 61.2, name: "ボス名" },{ x: 63.8, y: 77.9, name: "ボス名" },{ x: 29.3, y: 52.2, name: "名前", type: "teleport" }] },
+      { id: "3F", label: "3F", image: "images/shireus_3F.png", ratio: "1232/881", pins: [{ x: 54.3, y: 61.7, name: "ボス名" },{ x: 70.3, y: 22.9, name: "名前", type: "teleport" }] },
+      { id: "4F", label: "4F", image: "images/shireus_4F.png", ratio: "1232/881", pins: [{ x: 31.3, y: 70.7, name: "ボス名" },{ x: 62.6, y: 40.5, name: "ボス名" },{ x: 48.8, y: 59.7, name: "名前", type: "teleport" }] },
+      { id: "5F", label: "5F", image: "images/shireus_5F.png", ratio: "1232/881", pins: [{ x: 72.6, y: 50.7, name: "ボス名" },{ x: 28.6, y: 72.3, name: "名前", type: "teleport" }] },
+      { id: "6F", label: "6F", image: "images/shireus_6F.png", ratio: "1232/881", pins: [{ x: 24.5, y: 34.1, name: "ボス名" },{ x: 49.4, y: 17.7, name: "ボス名" },{ x: 79.4, y: 35.8, name: "名前", type: "teleport" }] }
+    ]
+  },
+  {
+    id: "shinri",
+    region: "トランドール",
+    name: "真理の神殿",
+    glyph: "真",
+    thumb: "images/thumbs/shinri_thumb.png",
+    floors: [
+      { id: "1F", label: "1F", image: "images/shinri_1F.png", ratio: "1232/881", pins: [{ x: 29.9, y: 40.4, name: "ボス名" },{ x: 46.8, y: 57.4, name: "名前", type: "teleport" }] },
+      { id: "B1", label: "B1", image: "images/shinri_B1.png", ratio: "1232/881", pins: [{ x: 46.7, y: 45.4, name: "ボス名" },{ x: 26.8, y: 30.3, name: "ボス名" },{ x: 35.5, y: 72.0, name: "ボス名" },{ x: 29.6, y: 32.6, name: "名前", type: "teleport" }] },
+      { id: "B2", label: "B2", image: "images/shinri_B2.png", ratio: "1232/881", pins: [{ x: 42.0, y: 37.7, name: "ボス名" },{ x: 40.7, y: 63.2, name: "ボス名" },{ x: 57.2, y: 51.6, name: "ボス名" },{ x: 57.8, y: 32.3, name: "名前", type: "teleport" }] }
+    ]
+  },
+  {
+    id: "catacomb",
+    region: "ラスラン",
+    name: "暗黒の納骨堂",
+    glyph: "骨",
+    thumb: "images/thumbs/catacomb_thumb.png",
+    floors: [
+      { id: "1F", label: "1F", image: "images/catacomb_1F.png", ratio: "1232/881", pins: [{ x: 46.5, y: 23.9, name: "ボス名" },{ x: 45.8, y: 44.0, name: "名前", type: "teleport" }] },
+      { id: "2F", label: "2F", image: "images/catacomb_2F.png", ratio: "1232/881", pins: [{ x: 44.5, y: 65.8, name: "ボス名" },{ x: 23.9, y: 9.1, name: "名前", type: "teleport" }] },
+      { id: "B1", label: "B1", image: "images/catacomb_depths.png", ratio: "1232/881", pins: [{ x: 48.0, y: 25.5, name: "多分ここ湧きます" }] }
+    ]
+  },
+  {
+    id: "antnest",
+    region: "ストーンガルド",
+    name: "アリの巣",
+    glyph: "蟻",
+    thumb: "images/thumbs/antnest_thumb.png",
+    floors: [
+      { id: "1F", label: "1F", image: "images/antnest_1F.png", ratio: "1232/881", pins: [{ x: 59.3, y: 42.5, name: "test" },{ x: 62.0, y: 61.0, name: "test2" },{ x: 68.6, y: 72.5, name: "ボス名" }] }
+    ]
+  },
+  {
+    id: "sanctuary",
+    region: "ストーンガルド",
+    name: "欲望の聖域",
+    glyph: "聖",
+    thumb: "images/thumbs/sanctuary_thumb.png",
+    floors: [
+      { id: "1F", label: "1F", image: "images/sanctuary_B1.png", ratio: "1232/881", pins: [{ x: 52.9, y: 34.7, name: "" },{ x: 61.9, y: 42.9, name: "名前", type: "teleport" }] },
+      { id: "B1", label: "B1", image: "images/sanctuary_depths.png", ratio: "1232/881", pins: [{ x: 31.4, y: 44.1, name: "ボス名" },{ x: 65.2, y: 60.7, name: "ボス名" },{ x: 39.1, y: 46.3, name: "名前", type: "teleport" }] }
+    ]
+  },
+  {
+    id: "shirabesu",
+    region: "ストーンガルド",
+    name: "シラベス寺院",
+    glyph: "寺",
+    thumb: "images/thumbs/shirabesu_thumb.png",
+    floors: [
+      { id: "B1", label: "B1", image: "images/shirabesu_1F.png", ratio: "1232/881", pins: [{ x: 71.4, y: 29.2, name: "ボス名" },{ x: 62.6, y: 28.9, name: "ボス名" },{ x: 30.5, y: 30.3, name: "名前", type: "teleport" }] },
+      { id: "B2", label: "B2", image: "images/shirabesu_2F.png", ratio: "1232/881", pins: [{ x: 40.6, y: 16.2, name: "ボス名" },{ x: 65.3, y: 46.0, name: "名前", type: "teleport" }] }
+    ]
+  },
+  {
+    id: "crimson",
+    region: "トランドール",
+    name: "クリムゾン大邸宅",
+    glyph: "紅",
+    thumb: "images/thumbs/crimson_thumb.png",
+    floors: [
+      { id: "1F", label: "1F", image: "images/crimson_1F.png", ratio: "1232/881", pins: [{ x: 50.2, y: 53.0, name: "名前", type: "teleport" }] },
+      { id: "B1", label: "B1", image: "images/crimson_B1.png", ratio: "1232/881", pins: [{ x: 67.1, y: 45.8, name: "ボス名" },{ x: 49.6, y: 71.2, name: "ボス名" },{ x: 59.3, y: 23.8, name: "ボス名" },{ x: 70.7, y: 29.0, name: "ボス名" },{ x: 30.5, y: 48.0, name: "名前", type: "teleport" }] },
+      { id: "B2", label: "B2", image: "images/crimson_B2.png", ratio: "1232/881", pins: [{ x: 65.7, y: 76.5, name: "ボス名" },{ x: 44.7, y: 41.8, name: "ボス名" },{ x: 51.7, y: 53.4, name: "ボス名" },{ x: 38.5, y: 31.5, name: "名前", type: "teleport" }] },
+      { id: "B3", label: "B3", image: "images/crimson_B3.png", ratio: "1232/881", pins: [
+        { x: 48.7, y: 46.1, name: "ボス名" },{ x: 45.3, y: 66.5, name: "ボス名" },{ x: 34.2, y: 48.4, name: "ボス名" },{ x: 52.9, y: 25.9, name: "ボス名" },{ x: 63.9, y: 44.4, name: "ボス名" },{ x: 58.6, y: 59.4, name: "名前", type: "teleport" }] }
+    ]
+  },
+  {
+    id: "belcanto",
+    region: "トランドール",
+    name: "ベルカント大邸宅",
+    glyph: "邸",
+    thumb: "images/thumbs/belcanto_thumb.png",
+    floors: [
+      { id: "1F", label: "1F", image: "images/belcanto_1F.png", ratio: "1232/881", pins: [{ x: 49.1, y: 30.5, name: "ボス名" },{ x: 37.8, y: 68.3, name: "ボス名" },{ x: 58.8, y: 73.5, name: "ボス名" },{ x: 50.2, y: 74.2, name: "名前", type: "teleport" }] },
+      { id: "2F", label: "2F", image: "images/belcanto_2F.png", ratio: "1232/881", pins: [{ x: 64.6, y: 45.4, name: "ボス名" },{ x: 35.5, y: 45.5, name: "ボス名" },{ x: 60.0, y: 28.6, name: "名前", type: "teleport" }] },
+      { id: "B1", label: "B1", image: "images/belcanto_B1.png", ratio: "1232/881", pins: [{ x: 58.6, y: 69.5, name: "ボス名" },{ x: 59.3, y: 38.9, name: "ボス名" },{ x: 28.8, y: 71.4, name: "名前", type: "teleport" }] }
+    ]
+  },
+  {
+    id: "lizard",
+    region: "ストーンガルド",
+    name: "リザード島",
+    glyph: "島",
+    thumb: "images/thumbs/lizard_thumb.png",
+    floors: [
+      { id: "overview", label: "全体図", image: "images/lizard_overview.png", ratio: "466/649", pins: [{ x: 43.8, y: 32.8, name: "ボス名" }] },
+      { id: "lavacave", label: "洞窟内", image: "images/lizard_lavacave.png", ratio: "1232/881", pins: [{ x: 66.5, y: 49.1, name: "ボス名" },{ x: 32.7, y: 42.6, name: "ボス名" }] }
+    ]
+  }
+];
+
+/* ============================================================
+   フィールドマップのデータです。深淵と違い基本1枚絵なので
+   floors は1つだけですが、構造はAREA_DATAと同じです。
+   pins には type: "boss"（エリートボス）か type: "teleport"
+   （テレポート石）を指定してください。
+   ============================================================ */
+const FIELD_DATA = [
+  {
+    id: "laslan",
+    region: "ラスラン",
+    name: "ラスラン",
+    glyph: "野",
+    thumb: "images/map/Laslan.png",
+    floors: [
+      { id: "main", label: "マップ", image: "images/map/Laslan.png", ratio: "672/672", pins: [{ x: 55.9, y: 49.1, name: "名前", type: "boss" },{ x: 76.4, y: 77.6, name: "名前", type: "boss" },{ x: 75.3, y: 39.7, name: "名前", type: "boss" },{ x: 84.6, y: 43.0, name: "名前", type: "boss" },{ x: 53.5, y: 28.1, name: "名前", type: "boss" },{ x: 61.0, y: 21.7, name: "名前", type: "boss" },{ x: 48.0, y: 1.4, name: "名前", type: "boss" }] }
+    ]
+  },
+  {
+    id: "stonegard",
+    region: "ストーンガルド",
+    name: "ストーンガルド",
+    glyph: "岩",
+    thumb: "images/map/Stonegard.png",
+    floors: [
+      { id: "main", label: "マップ", image: "images/map/Stonegard.png", ratio: "672/672", pins: [{ x: 14.6, y: 75.6, name: "名前", type: "boss" },{ x: 41.5, y: 71.6, name: "名前", type: "boss" },{ x: 82.4, y: 51.6, name: "名前", type: "boss" },{ x: 57.2, y: 29.8, name: "名前", type: "boss" },{ x: 39.1, y: 28.4, name: "名前", type: "boss" },{ x: 52.6, y: 17.5, name: "名前", type: "boss" },{ x: 82.0, y: 11.4, name: "名前", type: "boss" }] }
+    ]
+  },
+  {
+    id: "trandre",
+    region: "トランドール",
+    name: "トランドール",
+    glyph: "森",
+    thumb: "images/map/Trandre.png",
+    floors: [
+      { id: "main", label: "マップ", image: "images/map/Trandre.png", ratio: "672/672", pins: [{ x: 73.3, y: 56.1, name: "名前", type: "boss" },{ x: 91.8, y: 54.4, name: "名前", type: "boss" },{ x: 68.6, y: 37.4, name: "名前", type: "boss" },{ x: 42.1, y: 36.9, name: "名前", type: "boss" },{ x: 14.4, y: 17.6, name: "名前", type: "boss" },{ x: 60.9, y: 22.4, name: "名前", type: "boss" }] }
+    ]
+  },
+  {
+    id: "nix",
+    region: "ニックス",
+    name: "ニックス",
+    glyph: "夜",
+    thumb: "images/map/Nix.png",
+    floors: [
+      { id: "main", label: "マップ", image: "images/map/Nix.png", ratio: "951/827", pins: [{ x: 35.2, y: 40.3, name: "名前", type: "boss" },{ x: 50.2, y: 14.0, name: "名前", type: "boss" },{ x: 82.2, y: 62.9, name: "名前", type: "boss" },{ x: 66.1, y: 91.2, name: "名前", type: "boss" },{ x: 14.4, y: 75.8, name: "名前", type: "boss" }] }
+    ]
+  }
+];
+
+let currentArea = null;
+let currentFloorIndex = 0;
+
+// ---- ズーム/パンの状態 ----
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 6;
+const DEFAULT_ZOOM = 1; // 初期表示のズーム倍率。1なら画像全体がそのまま収まる表示になる
+let zoom = 1;
+let panX = 0;
+let panY = 0;
+let isDragging = false;
+let wasDragging = false;
+let dragStartX = 0, dragStartY = 0, dragStartPanX = 0, dragStartPanY = 0;
+
+const areaGridEl = document.getElementById("areaGrid");
+const areaGridView = document.getElementById("areaGridView");
+const fieldGridEl = document.getElementById("fieldGrid");
+const fieldGridView = document.getElementById("fieldGridView");
+const detailView = document.getElementById("detailView");
+const detailTitle = document.getElementById("detailTitle");
+const detailSub = document.getElementById("detailSub");
+const floorTabsEl = document.getElementById("floorTabs");
+const mapViewport = document.getElementById("mapViewport");
+const mapStage = document.getElementById("mapStage");
+const placeholderNote = document.getElementById("placeholderNote");
+const hintText = document.getElementById("hintText");
+const zoomInBtn = document.getElementById("zoomInBtn");
+const zoomOutBtn = document.getElementById("zoomOutBtn");
+const zoomResetBtn = document.getElementById("zoomResetBtn");
+
+const REGION_ORDER = ["ラスラン", "ストーンガルド", "トランドール", "ニックス"];
+let currentMode = "field"; // "abyss" | "field"
+
+const revealObserver = new IntersectionObserver((entries)=>{
+  entries.forEach(entry=>{
+    if(entry.isIntersecting){
+      entry.target.classList.add("in-view");
+      revealObserver.unobserve(entry.target);
+    }
+  });
+}, { threshold: 0.15 });
+
+function attachTilt(card){
+  const maxTilt = 7; // degrees
+  card.addEventListener("mousemove", (e)=>{
+    const rect = card.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    const rotY = (px - 0.5) * maxTilt * 2;
+    const rotX = (0.5 - py) * maxTilt * 2;
+    card.style.transition = "transform .05s linear";
+    card.style.transform = `translateY(-4px) scale(1.02) perspective(700px) rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+  });
+  card.addEventListener("mouseleave", ()=>{
+    card.style.transition = "transform .6s var(--spring)";
+    card.style.transform = "translateY(0) scale(1) perspective(700px) rotateX(0deg) rotateY(0deg)";
+  });
+}
+
+function buildGrid(container, data, mode){
+  if(mode === "field"){
+    // フィールドは地域分けせず4つまとめてフラット表示、漢字グリフも出さない
+    container.innerHTML = `
+      <div class="area-grid field-grid">
+        ${data.map(area => `
+          <div class="area-card no-glyph field-card" data-id="${area.id}" ${area.thumb ? `style="background-image:url('${area.thumb}')"` : ""}>
+            <div class="inner">
+              <p class="name">${area.name}</p>
+              <p class="meta">マップを見る</p>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    `;
+
+    container.querySelectorAll(".area-card").forEach((card, i)=>{
+      card.addEventListener("click", ()=> openArea(card.dataset.id, data, mode));
+      card.style.transitionDelay = `${i * 45}ms`;
+      attachTilt(card);
+      revealObserver.observe(card);
+    });
+    return;
+  }
+
+  const byRegion = {};
+  data.forEach(area=>{
+    const r = area.region || "その他";
+    if(!byRegion[r]) byRegion[r] = [];
+    byRegion[r].push(area);
+  });
+
+  const regions = REGION_ORDER.filter(r=>byRegion[r]).concat(
+    Object.keys(byRegion).filter(r=>!REGION_ORDER.includes(r))
+  );
+
+  container.innerHTML = regions.map(region=>{
+    const areas = byRegion[region];
+    return `
+      <section class="region-section">
+        <div class="region-title">
+          <span class="region-name">${region}</span>
+          <span class="region-count">${areas.length}エリア</span>
+        </div>
+        <div class="area-grid">
+          ${areas.map(area => `
+            <div class="area-card" data-id="${area.id}" ${area.thumb ? `style="background-image:url('${area.thumb}')"` : ""}>
+              <span class="glyph">${area.glyph}</span>
+              <div class="inner">
+                <p class="name">${area.name}</p>
+                <p class="meta">${area.floors.length > 1 ? area.floors.length + "フロア" : "マップを見る"}</p>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </section>
+    `;
+  }).join("");
+
+  container.querySelectorAll(".area-card").forEach((card, i)=>{
+    card.addEventListener("click", ()=> openArea(card.dataset.id, data, mode));
+    card.style.transitionDelay = `${(i % 8) * 45}ms`;
+    attachTilt(card);
+    revealObserver.observe(card);
+  });
+
+  container.querySelectorAll(".region-title").forEach(title=>{
+    revealObserver.observe(title);
+  });
+}
+
+function renderAreaGrid(){
+  buildGrid(areaGridEl, AREA_DATA, "abyss");
+  buildGrid(fieldGridEl, FIELD_DATA, "field");
+}
+
+const topHeader = document.getElementById("topHeader");
+const modeLabel = document.getElementById("modeLabel");
+
+const MODE_TEXT = {
+  abyss: {
+    title: "深淵マップ",
+    accent: "var(--amber)"
+  },
+  field: {
+    title: "フィールドマップ",
+    accent: "var(--mint)"
+  }
+};
+
+function showGridForMode(mode){
+  currentMode = mode;
+  document.querySelectorAll(".mode-tab").forEach(t=>{
+    t.classList.toggle("active", t.dataset.mode === mode);
+  });
+  areaGridView.classList.toggle("hidden", mode !== "abyss");
+  fieldGridView.classList.toggle("hidden", mode !== "field");
+  modeLabel.textContent = MODE_TEXT[mode].title;
+  document.documentElement.style.setProperty("--area-accent", MODE_TEXT[mode].accent);
+}
+
+document.querySelectorAll(".mode-tab").forEach(tab=>{
+  tab.addEventListener("click", ()=> showGridForMode(tab.dataset.mode));
+});
+
+function openArea(id, data, mode){
+  currentArea = data.find(a=>a.id===id);
+  currentMode = mode;
+  document.documentElement.style.setProperty("--area-accent", MODE_TEXT[mode].accent);
+  currentFloorIndex = getFloorIndexes()[0];
+  areaGridView.classList.add("hidden");
+  fieldGridView.classList.add("hidden");
+  detailView.classList.add("active");
+  detailView.classList.remove("show");
+  topHeader.classList.add("hidden");
+  detailTitle.textContent = currentArea.name;
+  detailSub.textContent = currentArea.floors.length > 1 ? `全${currentArea.floors.length}フロア` : (mode === "field" ? "フィールドマップ" : "");
+  hintText.textContent = "ドラッグで移動・ホイールでズームできます";
+  renderFloorTabs();
+  renderMap();
+  requestAnimationFrame(()=>{
+    requestAnimationFrame(()=> detailView.classList.add("show"));
+  });
+}
+
+function closeArea(){
+  detailView.classList.remove("active");
+  detailView.classList.remove("show");
+  topHeader.classList.remove("hidden");
+  currentArea = null;
+  showGridForMode(currentMode);
+}
+
+function getFloorIndexes(){
+  const isShireus = currentArea.id === "shireus";
+  return currentArea.floors
+    .map((floor, index)=>({ floor, index }))
+    .sort((a, b)=>{
+      const aMatch = a.floor.id.match(/^(B?)(\d+)F?$/);
+      const bMatch = b.floor.id.match(/^(B?)(\d+)F?$/);
+      if(!aMatch || !bMatch) return a.index - b.index;
+      const aBasement = aMatch[1] === "B";
+      const bBasement = bMatch[1] === "B";
+      if(aBasement !== bBasement) return aBasement ? 1 : -1;
+      const direction = aBasement || isShireus ? 1 : -1;
+      return (Number(aMatch[2]) - Number(bMatch[2])) * direction;
+    })
+    .map(item=>item.index);
+}
+
+function renderFloorTabs(){
+  floorTabsEl.style.display = currentArea.floors.length > 1 ? "flex" : "none";
+  floorTabsEl.innerHTML = getFloorIndexes().map(i=>{
+    const f = currentArea.floors[i];
+    return `
+    <div class="floor-tab ${i===currentFloorIndex?'active':''}" data-i="${i}">${f.label}</div>
+  `;
+  }).join("");
+
+  floorTabsEl.querySelectorAll(".floor-tab").forEach(tab=>{
+    tab.addEventListener("click", ()=>{
+      currentFloorIndex = parseInt(tab.dataset.i);
+      renderFloorTabs();
+      renderMap();
+    });
+  });
+}
+
+function fitMapSize(){
+  const floor = currentArea && currentArea.floors[currentFloorIndex];
+  const ratioStr = (floor && floor.ratio) || "16/10";
+  const parts = ratioStr.split("/").map(Number);
+  const ratio = parts[0] / parts[1];
+
+  const CHROME_ABOVE = 210; // 戻るボタン・タイトル・フロアタブなど、マップ上に常に必要なおおよその高さ
+  const CHROME_BELOW = 90;  // ヒント行やページ下部の余白
+  const available = window.innerHeight - CHROME_ABOVE - CHROME_BELOW;
+  const maxH = Math.min(720, Math.max(320, available));
+  const maxW = maxH * ratio;
+
+  mapViewport.style.maxWidth = maxW + "px";
+}
+
+window.addEventListener("resize", ()=>{
+  if(currentArea) fitMapSize();
+});
+
+function renderMap(){
+  const floor = currentArea.floors[currentFloorIndex];
+
+  if(floor.image){
+    mapViewport.style.aspectRatio = floor.ratio || "16/10";
+    mapStage.style.backgroundImage = `url("${floor.image}")`;
+    mapStage.style.backgroundSize = "100% 100%";
+    placeholderNote.textContent = "";
+  }else{
+    mapViewport.style.aspectRatio = "16/10";
+    mapStage.style.backgroundImage = "";
+    placeholderNote.textContent = `マップ画像未設定（${currentArea.name} ${floor.label}） — images/ に画像を置いて image パスを設定してください`;
+  }
+
+  mapStage.querySelectorAll(".pin").forEach(p=>p.remove());
+
+  floor.pins.forEach(pin=>{
+    const el = document.createElement("div");
+
+    const isTeleport = pin.type === "teleport";
+    el.style.left = pin.x + "%";
+    el.style.top = pin.y + "%";
+
+    if(isTeleport){
+      el.className = "pin icon-pin teleport-pin";
+      el.innerHTML = `<img class="pin-icon-img" src="images/Teleport.png" alt="テレポート石">`;
+    }else if(currentMode === "field"){
+      el.className = "pin icon-pin boss-pin";
+      el.innerHTML = `<img class="pin-icon-img" src="images/Elite.png" alt="ボス位置">`;
+    }else{
+      el.className = "pin icon-pin abyss-boss-pin";
+      el.innerHTML = `<img class="pin-icon-img" src="images/Elite.png" alt="ボス位置">`;
+    }
+
+    mapStage.appendChild(el);
+  });
+
+  // フロアが変わるたびに、初期ズーム位置（中央寄せ）にリセット
+  requestAnimationFrame(()=>{
+    fitMapSize();
+    resetView();
+  });
+}
+
+function updatePinScale(){
+  // ズームしてもピンの見た目の大きさは変わらないようにする
+  mapStage.querySelectorAll(".pin").forEach(p=>{
+    p.style.transform = `translate(-50%,-50%) scale(${1/zoom})`;
+  });
+}
+
+function applyTransform(){
+  mapStage.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+  updatePinScale();
+}
+
+function clampPan(){
+  const vw = mapViewport.clientWidth;
+  const vh = mapViewport.clientHeight;
+  const stageW = vw * zoom;
+  const stageH = vh * zoom;
+  const minX = Math.min(0, vw - stageW);
+  const minY = Math.min(0, vh - stageH);
+  panX = Math.min(0, Math.max(minX, panX));
+  panY = Math.min(0, Math.max(minY, panY));
+}
+
+function setZoomAt(vx, vy, newZoom){
+  newZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, newZoom));
+  panX = vx - (newZoom / zoom) * (vx - panX);
+  panY = vy - (newZoom / zoom) * (vy - panY);
+  zoom = newZoom;
+  clampPan();
+  applyTransform();
+}
+
+function resetView(){
+  const vw = mapViewport.clientWidth;
+  const vh = mapViewport.clientHeight;
+  zoom = DEFAULT_ZOOM;
+  panX = vw * (1 - zoom) / 2;
+  panY = vh * (1 - zoom) / 2;
+  clampPan();
+  applyTransform();
+}
+
+function showToast(text){
+  coordToast.textContent = text;
+  coordToast.classList.add("show");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(()=> coordToast.classList.remove("show"), 3500);
+}
+
+// ---- ドラッグでパン ----
+mapViewport.addEventListener("mousedown", (e)=>{
+  isDragging = true;
+  wasDragging = false;
+  dragStartX = e.clientX;
+  dragStartY = e.clientY;
+  dragStartPanX = panX;
+  dragStartPanY = panY;
+  mapViewport.classList.add("grabbing");
+});
+
+window.addEventListener("mousemove", (e)=>{
+  if(!isDragging) return;
+  const dx = e.clientX - dragStartX;
+  const dy = e.clientY - dragStartY;
+  if(Math.abs(dx) > 3 || Math.abs(dy) > 3) wasDragging = true;
+  panX = dragStartPanX + dx;
+  panY = dragStartPanY + dy;
+  clampPan();
+  applyTransform();
+});
+
+window.addEventListener("mouseup", ()=>{
+  if(isDragging){
+    isDragging = false;
+    mapViewport.classList.remove("grabbing");
+  }
+});
+
+// ---- ホイールでズーム ----
+mapViewport.addEventListener("wheel", (e)=>{
+  e.preventDefault();
+  const rect = mapViewport.getBoundingClientRect();
+  const vx = e.clientX - rect.left;
+  const vy = e.clientY - rect.top;
+  const factor = e.deltaY < 0 ? 1.15 : 1/1.15;
+  setZoomAt(vx, vy, zoom * factor);
+}, { passive:false });
+
+// ---- ズームボタン ----
+zoomInBtn.addEventListener("click", ()=>{
+  setZoomAt(mapViewport.clientWidth/2, mapViewport.clientHeight/2, zoom * 1.3);
+});
+zoomOutBtn.addEventListener("click", ()=>{
+  setZoomAt(mapViewport.clientWidth/2, mapViewport.clientHeight/2, zoom / 1.3);
+});
+zoomResetBtn.addEventListener("click", resetView);
+
+// ---- 座標取得モード（ドラッグ操作と区別する） ----
+/*
+  座標取得機能メモ（現在は非表示・無効）
+  復活する場合は地図クリック時に以下の式で x / y（%）を取得する。
+  x = ((((cx - panX) / zoom) / rect.width) * 100).toFixed(1)
+  y = ((((cy - panY) / zoom) / rect.height) * 100).toFixed(1)
+
+mapViewport.addEventListener("click", (e)=>{
+  if(!devMode) return;
+  if(wasDragging){ wasDragging = false; return; }
+
+  const rect = mapViewport.getBoundingClientRect();
+  const cx = e.clientX - rect.left;
+  const cy = e.clientY - rect.top;
+  // 現在のズーム/パンを打ち消して、画像全体に対する%座標に変換
+  const x = ((((cx - panX) / zoom) / rect.width) * 100).toFixed(1);
+  const y = ((((cy - panY) / zoom) / rect.height) * 100).toFixed(1);
+
+  const type = e.shiftKey ? "teleport" : "boss";
+  const text = `{ x: ${x}, y: ${y}, name: "名前", type: "${type}" }`;
+  showToast(`コピーしました(${type === "teleport" ? "テレポート石" : "ボス"}) → ${text}`);
+  navigator.clipboard?.writeText(text).catch(()=>{});
+});
+
+devModeBtn.addEventListener("click", ()=>{
+  devMode = !devMode;
+  devModeBtn.classList.toggle("on", devMode);
+  devModeBtn.textContent = devMode
+    ? "📍 座標取得モード ON（クリック=ボス／Shift+クリック=テレポート石）"
+    : "📍 座標取得モード";
+});
+
+*/
+
+document.getElementById("backBtn").addEventListener("click", closeArea);
+
+// ---- パーティクル背景 ----
+(function initParticles(){
+  const canvas = document.getElementById("particleCanvas");
+  const ctx = canvas.getContext("2d");
+  const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  let W, H, particles = [];
+  const COLORS = ["143,124,245", "79,216,238", "240,168,104"];
+
+  function resize(){
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  const COUNT = Math.min(220, Math.max(90, Math.floor((W * H) / 9000)));
+  for(let i = 0; i < COUNT; i++){
+    particles.push({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      vx: (Math.random() - 0.5) * 0.25,
+      vy: (Math.random() - 0.5) * 0.25,
+      r: Math.random() * 1.6 + 0.6,
+      c: COLORS[Math.floor(Math.random() * COLORS.length)],
+      a: Math.random() * 0.5 + 0.25
+    });
+  }
+
+  let mouseX = -9999, mouseY = -9999;
+  let lastMoveTime = performance.now();
+  window.addEventListener("mousemove", (e)=>{
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+    lastMoveTime = performance.now();
+  });
+  window.addEventListener("mouseleave", ()=>{ mouseX = -9999; mouseY = -9999; });
+
+  const MAGNET_RADIUS = 150;
+  const DISPERSE_DELAY = 2000; // カーソルが離れてから散り始めるまでの時間(ms)
+
+  function tick(){
+    ctx.clearRect(0, 0, W, H);
+    const idleFor = performance.now() - lastMoveTime;
+    const dispersing = idleFor > DISPERSE_DELAY;
+
+    for(const p of particles){
+      // マウスへのやさしい引力
+      const dx = mouseX - p.x, dy = mouseY - p.y;
+      const dist = Math.sqrt(dx*dx + dy*dy);
+      if(dist < MAGNET_RADIUS && dist > 0.01){
+        const force = (1 - dist / MAGNET_RADIUS) * 0.018;
+        p.vx += (dx / dist) * force;
+        p.vy += (dy / dist) * force;
+      }else if(dispersing){
+        // カーソルが離れてしばらく経ったら、ゆっくりランダムに散っていく
+        p.vx += (Math.random() - 0.5) * 0.006;
+        p.vy += (Math.random() - 0.5) * 0.006;
+      }
+
+      p.vx *= 0.985;
+      p.vy *= 0.985;
+      const speed = Math.sqrt(p.vx*p.vx + p.vy*p.vy);
+      const maxSpeed = 0.7;
+      if(speed > maxSpeed){ p.vx = (p.vx/speed)*maxSpeed; p.vy = (p.vy/speed)*maxSpeed; }
+
+      p.x += p.vx;
+      p.y += p.vy;
+
+      if(p.x < -10) p.x = W + 10;
+      if(p.x > W + 10) p.x = -10;
+      if(p.y < -10) p.y = H + 10;
+      if(p.y > H + 10) p.y = -10;
+
+      ctx.beginPath();
+      ctx.shadowBlur = 6;
+      ctx.shadowColor = `rgba(${p.c},${p.a})`;
+      ctx.fillStyle = `rgba(${p.c},${p.a})`;
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  if(!reduceMotion){
+    requestAnimationFrame(tick);
+  }
+})();
+
+renderAreaGrid();
+showGridForMode("field");
+</script>
+</body>
+</html>
